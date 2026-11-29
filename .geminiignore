@@ -1,0 +1,6 @@
+temp/
+tasks/
+task/
+.git/
+build/
+out/

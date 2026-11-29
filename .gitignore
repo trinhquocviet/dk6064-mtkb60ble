@@ -1,0 +1,35 @@
+# Ignored working directories
+temp/
+tasks/
+task/
+
+# OS & Editor
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Build artifacts (firmware)
+*.bin
+*.hex
+*.uf2
+*.elf
+*.map
+*.o
+*.d
+build/
+out/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets and local-only settings
+.env
+.env.*
+*.pem
+*.key
+.claude/

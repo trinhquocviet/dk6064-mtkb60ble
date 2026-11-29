@@ -1,0 +1,115 @@
+name: Build & Release Firmware
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v[0-9].[0-9].[0-9]'
+      - 'v[0-9].[0-9].[0-9]_cfw'
+      - '[0-9].[0-9].[0-9]'
+      - '[0-9].[0-9].[0-9]_cfw'
+      - 'dk6064-*'
+      - 'mtkb60ble-*'
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional version tag override (e.g. v1.0.3 or dk6064-1.0.3_cfw). Leave empty to use src/version.h.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install ARM GCC toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+
+      - name: Resolve tag and target boards
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            FW_TAG="${GITHUB_REF_NAME}"
+            IS_TAG="true"
+          else
+            FW_TAG="${{ inputs.tag }}"
+            IS_TAG="false"
+          fi
+
+          BUILD_DK6064="true"
+          BUILD_MTKB60BLE="true"
+          if [[ "${FW_TAG}" == dk6064-* ]]; then
+            BUILD_MTKB60BLE="false"
+          elif [[ "${FW_TAG}" == mtkb60ble-* ]]; then
+            BUILD_DK6064="false"
+          fi
+
+          echo "fw_tag=${FW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_tag=${IS_TAG}" >> "$GITHUB_OUTPUT"
+          echo "build_dk6064=${BUILD_DK6064}" >> "$GITHUB_OUTPUT"
+          echo "build_mtkb60ble=${BUILD_MTKB60BLE}" >> "$GITHUB_OUTPUT"
+
+      - name: Build & test DK6064
+        if: steps.meta.outputs.build_dk6064 == 'true'
+        run: |
+          make -C firmware/dk6064 clean all test FW_TAG="${{ steps.meta.outputs.fw_tag }}"
+
+      - name: Build & test MTKB60BLE
+        if: steps.meta.outputs.build_mtkb60ble == 'true'
+        run: |
+          make -C firmware/mtkb60ble clean all test FW_TAG="${{ steps.meta.outputs.fw_tag }}"
+
+      - name: Stage release assets
+        run: |
+          mkdir -p release-assets
+
+          resolve_ver() {
+            local board="$1"
+            local tag="${{ steps.meta.outputs.fw_tag }}"
+            local ver
+            ver="$(python3 -I scripts/parse_version_tag.py --board "$board" --tag "$tag" --mode string)"
+            if [[ -z "$ver" ]]; then
+              ver="$(sed -n 's/^#define FW_VERSION_STRING "\([^"]*\)"/\1/p' "firmware/${board}/src/version.h")"
+            fi
+            echo "$ver"
+          }
+
+          if [[ "${{ steps.meta.outputs.build_dk6064 }}" == "true" ]]; then
+            DK_VER="$(resolve_ver dk6064)"
+            cp firmware/dk6064/build/dk6064.uf2 "release-assets/dk6064-${DK_VER}.uf2"
+            cp firmware/dk6064/via/dk6064.via-v3.json "release-assets/dk6064.via-v3.json"
+            cp firmware/dk6064/vial/dk6064.vial.json "release-assets/dk6064.vial.json"
+          fi
+
+          if [[ "${{ steps.meta.outputs.build_mtkb60ble }}" == "true" ]]; then
+            MT_VER="$(resolve_ver mtkb60ble)"
+            cp firmware/mtkb60ble/build/mtkb60ble.uf2 "release-assets/mtkb60ble-${MT_VER}.uf2"
+            cp firmware/mtkb60ble/via/mtkb60ble.via-v3.json "release-assets/mtkb60ble.via-v3.json"
+            cp firmware/mtkb60ble/vial/mtkb60ble.vial.json "release-assets/mtkb60ble.vial.json"
+          fi
+
+          (cd release-assets && sha256sum *.uf2 *.json > SHA256SUMS.txt)
+          ls -la release-assets
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-assets
+          path: release-assets/*
+
+      - name: Create GitHub Release
+        if: steps.meta.outputs.is_tag == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
