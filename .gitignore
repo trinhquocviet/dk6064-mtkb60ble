@@ -1,9 +1,16 @@
-# Ignored working directories
-temp/
-tasks/
-task/
-
-# OS & Editor
+/tasks/
+/temp/
+/task/
+/.local/
+.env
+.env.*
+*.pem
+*.key
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/dk6064-mtkb60ble/
+.claude
 .DS_Store
 *.swp
 *.swo
@@ -11,25 +18,27 @@ task/
 .vscode/
 .idea/
 
-# Build artifacts (firmware)
+firmware/**/build/
+/firmware/*/stm32/src/protocol/vial_def.h
+/firmware/*/stm32/src/protocol/usb_id.h
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+*.elf
 *.bin
 *.hex
 *.uf2
-*.elf
 *.map
 *.o
 *.d
-build/
-out/
 dist/
-
-# Python
-__pycache__/
-*.pyc
-
-# Secrets and local-only settings
-.env
-.env.*
-*.pem
-*.key
-.claude/
+out/
+!/legacy/**
+/legacy/SHA256SUMS.local
+/legacy/*/nrf51/*.bin
+/legacy/*/stm32/*.bin
+/legacy/*/stm32/*.uf2
+/legacy/*/stm32/*.UF2
+/legacy/mtkb60ble/stm32/board2/

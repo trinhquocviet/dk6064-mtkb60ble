@@ -1,0 +1,7 @@
+#ifndef PROTOCOL_USB_ID_H
+#define PROTOCOL_USB_ID_H
+
+#define USB_VID_RELEASE 0x1209U
+#define USB_PID_RELEASE 0x0001U
+
+#endif

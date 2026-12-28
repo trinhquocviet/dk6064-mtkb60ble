@@ -1,6 +1,5 @@
 temp/
 tasks/
-task/
-.git/
-build/
-out/
+legacy/
+.local/
+firmware/**/build/

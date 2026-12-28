@@ -1,74 +1,72 @@
 #!/usr/bin/env python3
-"""Stamp a Cortex-M application .bin with CRC-32/MPEG-2 + length in reserved vector slots.
 
-Layout (must match firmware/mtkb60ble/src/hal/image_check.h):
-  +0x1C  CRC-32/MPEG-2 (poly 0x04C11DB7, init 0xFFFFFFFF, no reflect, no xorout)
-         over bytes [0, len) with bytes 0x1C..0x23 treated as 0x00
-  +0x20  image length in bytes (padded to a multiple of 4)
-
-Why: PlumBootloader skips UF2 blocks identical to flash and only erases a sector on the
-first non-skipped write, so an unchanged block 0 (vector table) would get wiped. A per-build
-CRC in block 0 makes block 0 always differ. The firmware re-checks the CRC at boot.
-
-Usage: python3 -I scripts/stamp_image.py <app.bin> [--max-size 0x10000]
-The file is rewritten in place. Idempotent.
-"""
 import argparse
+import pathlib
 import struct
-import sys
 
-CRC_OFF = 0x1C
-LEN_OFF = 0x20
-MIN_LEN = 0x200
+CRC_OFFSET = 0x1C
+LEN_OFFSET = 0x20
+MIN_IMAGE_SIZE = 0x200
+MAX_IMAGE_SIZE = 0x10000
+MPEG2_POLY = 0x04C11DB7
 
 
-def crc32_mpeg2(data: bytes, crc: int = 0xFFFFFFFF) -> int:
-    for b in data:
-        crc ^= b << 24
+def crc32_mpeg2_bytes(data: bytes) -> int:
+    crc = 0xFFFFFFFF
+    for byte in data:
+        crc ^= byte << 24
         for _ in range(8):
-            crc = ((crc << 1) ^ 0x04C11DB7) if crc & 0x80000000 else (crc << 1)
-            crc &= 0xFFFFFFFF
+            if crc & 0x80000000:
+                crc = ((crc << 1) ^ MPEG2_POLY) & 0xFFFFFFFF
+            else:
+                crc = (crc << 1) & 0xFFFFFFFF
     return crc
 
 
-def image_crc(img: bytes) -> int:
-    return crc32_mpeg2(img[:CRC_OFF] + b"\x00" * 8 + img[CRC_OFF + 8:])
+def crc32_mpeg2_words(buf: bytes, skip_offsets: tuple[int, int] = (CRC_OFFSET, LEN_OFFSET)) -> int:
+    if len(buf) % 4 != 0:
+        raise ValueError(f"Buffer length {len(buf)} is not 4-byte aligned")
+    mutable = bytearray(buf)
+    for off in skip_offsets:
+        if 0 <= off <= len(mutable) - 4:
+            mutable[off : off + 4] = b"\x00\x00\x00\x00"
+    return crc32_mpeg2_bytes(bytes(mutable))
 
 
-def stamp(img: bytearray, max_size: int) -> tuple[int, int]:
-    while len(img) % 4:
-        img.append(0xFF)
-    n = len(img)
-    if n < MIN_LEN or n > max_size:
-        raise ValueError(f"image size {n} outside {MIN_LEN}..{max_size}")
-    old_crc, old_len = struct.unpack_from("<II", img, CRC_OFF)
-    if (old_crc, old_len) != (0, 0) and old_len != n:
-        raise ValueError(
-            f"reserved vector slots 0x1C/0x20 not empty (0x{old_crc:08X}/0x{old_len:08X}); refusing to overwrite"
-        )
-    struct.pack_into("<II", img, CRC_OFF, 0, n)
-    crc = image_crc(bytes(img))
-    struct.pack_into("<I", img, CRC_OFF, crc)
-    return crc, n
+def stamp_bytes(raw: bytes, max_size: int = MAX_IMAGE_SIZE) -> bytes:
+    if max_size > MAX_IMAGE_SIZE:
+        raise ValueError(f"max_size 0x{max_size:X} exceeds Sector 4 limit 0x{MAX_IMAGE_SIZE:X}")
+    buf = bytearray(raw)
+    rem = len(buf) % 4
+    if rem != 0:
+        buf.extend(b"\xff" * (4 - rem))
+    total_len = len(buf)
+    if total_len < MIN_IMAGE_SIZE:
+        raise ValueError(f"Image size {total_len} below minimum {MIN_IMAGE_SIZE}")
+    if total_len > max_size:
+        raise ValueError(f"Image size {total_len} exceeds max {max_size}")
+    struct.pack_into("<II", buf, CRC_OFFSET, 0, 0)
+    crc = crc32_mpeg2_bytes(bytes(buf))
+    struct.pack_into("<II", buf, CRC_OFFSET, crc, total_len)
+    return bytes(buf)
 
 
-def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("bin")
-    p.add_argument("--max-size", type=lambda s: int(s, 0), default=0x10000)
-    a = p.parse_args()
-    with open(a.bin, "rb") as f:
-        img = bytearray(f.read())
-    try:
-        crc, n = stamp(img, a.max_size)
-    except ValueError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-    with open(a.bin, "wb") as f:
-        f.write(img)
-    print(f"OK: stamped {a.bin}: len={n} (0x{n:X}), crc32/mpeg2=0x{crc:08X}")
+def stamp_binary(path: pathlib.Path, max_size: int = MAX_IMAGE_SIZE) -> tuple[int, int]:
+    raw = path.read_bytes()
+    stamped = stamp_bytes(raw, max_size=max_size)
+    path.write_bytes(stamped)
+    crc, total_len = struct.unpack_from("<II", stamped, CRC_OFFSET)
+    return crc, total_len
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Stamp CRC-32/MPEG-2 and length into STM32 image")
+    parser.add_argument("binary", type=pathlib.Path)
+    args = parser.parse_args(argv)
+    crc, total_len = stamp_binary(args.binary)
+    print(f"Stamped {args.binary}: len={total_len} crc32=0x{crc:08X}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

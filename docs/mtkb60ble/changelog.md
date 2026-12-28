@@ -1,40 +1,52 @@
-# MTKB60BLE Custom Firmware Changelog
+# MTKB60BLE Changelog
 
-Versions use `MAJOR.MINOR.PATCH_cfw` (`cfw` = custom firmware, to keep them apart from vendor versions). "Verified" means tested on real hardware.
+## 2.2.0_cfw (unreleased)
 
-## 1.0.3_cfw — Unified 4-control physical layout options + solder extensions (current, host-tested)
+- **Custom Bluetooth device name**: up to 16 UTF-8 bytes, advertised as `<name>-1`, `-2`, `-3` per host; set via `kbdctl.py ble-name` or WebHID `0xFD 0x12`. Requires updated STM32 + nRF51 images; pairings are preserved.
+- **USB radio firmware updates**: `kbdctl.py radio-flash <file>.upd --unlock` and `radio-info` using a 4 KB loader installed once via SWD (`nrf51_full.hex`). Validates board ID, CRC-32, and preserves pairings.
+- **Power improvements**: BLE Deep Sleep wake ESC LED reduced from `5 s` to `1.5 s` (cold boot and Soft-Lock unlock keep `5 s`); radio sleeps cleanly after configurator commands in Soft-Lock/forced-BLE; loader v3 wakes on UART RX when `WK_PIN` is high without a valid radio app.
+- **Build-time exclusive Vial / VIA configurator** (`firmware/common/stm32/config.mk`): selects either Vial (default, `mtkb60ble.uf2`) or VIA 13 (`ENABLE_VIAL=0 ENABLE_VIA=1`, `mtkb60ble-via.uf2`, ~5.3 KB smaller). VIA builds add a local 2 s USB `ESC + Enter` hold unlock, disable Vial-only dynamic engines and QSIDs (`01/02/07/08/22`) while keeping NV intact, and make `HOST_TOG` (`0x7E11`) a reserved no-op.
 
-- Changed: aligned core physical layout controls with DK6064 (`Split Backspace`, `ISO Enter`, `Row 4 (Left & Right Shift)` with 5 shared core options first + 2 solder-PCB extensions `RIGHT64` and `2u LShift | 1u + 2u RShift`, and `Row 5 (Space & Bottom Row)` with 4 shared core options first + 2 solder-PCB extensions `WKL (7u Space)` and `MINILA (3u Space)`).
-- Added: `Split Space | 4x1.25u` bottom-row option (physically supported on the solder PCB, previously missing from JSON); regenerated `vial_def.h` (`1376 B` XZ) and `via/mtkb60ble.via-v3.json`.
-- Changed: `bcdDevice = 0x9103` (`1.0.3_cfw`), keeping USB `iProduct` clean as `MTKB60BLE`.
-- Note: re-select `Row 4` and `Row 5` layout options once in Vial/VIA after upgrading because option ordering changed.
+## 2.1.2_cfw (unreleased)
 
-## 1.0.2_cfw — Anti-ghosting, Shared HID key-up reliability & quantum leak fix (host-tested)
+- **Vial/VIA layout restored**: restored the full 4-control layout definition (2u Backspace at `(0,14)`, split Space, 64-key, RIGHT64, MINILA); one-time NV v5 migration preserves saved layout options.
+- Generated `via/mtkb60ble.via-v3.json` for `usevia.app` automatically in `make`.
 
-- Fixed: added a pending latest-state pump for Shared HID (`EP2 IN`: Keyboard, Consumer, System) in `main.c` (drained from `tud_hid_report_complete_cb` and main loop, safe in Boot Protocol) so rapid multi-key release reports (e.g. `Tab` combos) are never dropped when `EP2 IN` is busy.
-- Fixed: improved `matrix_scan_raw()` in `matrix.c` (write row LOW before switching to output, 30 µs select settle, 20 µs post-release column recovery) to prevent cross-row column bleed-through (e.g. `Esc` → `Tab`).
-- Fixed: unsupported quantum keycodes (`> 0x00FF`) are now dropped in `keymap.c` instead of leaking their low byte as a raw HID key.
-- Changed: `bcdDevice = 0x9102` (`1.0.2_cfw`), keeping USB `iProduct` clean as `MTKB60BLE`.
+## 2.1.1_cfw (unreleased)
 
-## 1.0.1_cfw — Row 4 layout clarity & matrix coordinate fix (host-tested)
+- **1 kHz scan timing**: reduced loop overhead so 48 MHz scans stay well inside 1 ms (accurate `delay_us`, single VBUS read per tick, reduced settle time, tick-safe `__WFI()`).
+- **Symmetric `5 ms` debounce default**: rejects short electrical noise pulses on ungrounded switch plates (migrated once in NV v4; eager mode still selectable via `--debounce-flags 1`).
+- **Wireless fixes**: forced-BLE held keys no longer clear on USB suspend; BLE reconnect queue clears on switch to USB; 2.4 GHz channel search keeps HFCLK on across all 24 channels (`+4 dBm`), and NV page erases are deferred to idle.
 
-- Fixed: corrected duplicate matrix coordinate `3,10` → `3,11` on `.` and `/` keys (inherited from vendor `ble60_vial.json`) and added per-layout-option coordinate uniqueness checks in `tests/test_vial_json.py`.
-- Changed: consolidated Row 4 (`ZXCV`) into a single `Row 4 (Left & Right Shift)` dropdown with 7 full-15u options showing explicit Left Shift | Right Shift sizes (removing the vendor `0.75u` Z-key hack and redundant left padding, while keeping `2u LShift` 64-key support); regenerated `vial_def.h` (`1340 B` XZ) and `via/mtkb60ble.via-v3.json`.
-- Changed: kept USB `iProduct` clean as `MTKB60BLE` (stable HID device name across updates) while reporting `1.0.1_cfw` via `bcdDevice 0x9101`, vendor HID `0xFD 0x10` (`mtkb60ble_cli.py info`), and VIA `0x02 0x04`.
-- Note: re-select `Row 4 (Left & Right Shift)` once in Vial/VIA after upgrading because the layout label count changed.
+## 2.1.0_cfw (unreleased)
 
-## 1.0.0_cfw — VIA protocol 13 + Vial 6 dual-mode (host-tested)
+- Added vendor command `0xFD 0xB1` (app reboot without entering bootloader, unlock-gated).
+- Unified host CLI `scripts/kbdctl.py` for both MTKB60BLE and DK6064 (`info`, `version`, `unlock`, `reboot`, `flash`).
 
-- Added: persistent `host_mode` switch (`0 = Vial` protocol 9, `1 = VIA` protocol 13) via `HOST_TOG` (`USER17`, `0x7E11`) or `mtkb60ble_cli.py host vial|via` with ESC LED blink feedback (1 blink = Vial, 2 = VIA, 3 = VIA identify).
-- Added: VIA protocol 13 handlers (`0x01 -> 0x000D`, `0x02 0x03 <row_offset>`, `0x02 0x04` firmware version, `0x02 0x06` keycodes version `0x00000008`, `0x03 0x05` device indication), `KC_MISSION_CTRL` (`0x00C1`), `KC_LAUNCHPAD` (`0x00C2`), and `firmware/mtkb60ble/via/mtkb60ble.via-v3.json` (with `"keycodes": []`).
-- Added: `src/version.h`, USB product string `MTKB60BLE 1.0.0_cfw`, `bcdDevice = 0x9100`, and `0xFD 0x10` / `0xFD 0x11` vendor commands.
-- Added: 8-slot Raw HID TX ring buffer + 30 ms deferred NV save to avoid dropped/shifted WebHID replies on `EP1 IN`, and fixed `0x0E` (`MACRO_GET_BUFFER`) echo preservation.
-- NV storage upgraded from v1 to v2 (same 772 B slot) with automatic in-RAM v1 → v2 migration preserving existing keymaps and power settings.
+## 2.0.0_cfw (unreleased)
 
-## 0.9.0_cfw — first custom firmware
+- **Clean-room bare-metal C11 rewrite**: TinyUSB `0.17.0`, 1 kHz `5x15` scan, 6-state / 5-tier STOP power manager, Vial v6 + VIA `0x0009`/`0x000D`, vendor `0xFD` HID, `NKRO_TOG`, hardware CRC-32 boot check, 3-fault recovery guard, Sector 3 wear-levelled NV (`"MT60"`).
+- **Custom nRF51 `S130 v2.0.1` radio**: 3-host BLE HID fixing stock sleep/UART leaks, plus optional Logitech-Unifying-compatible 2.4 GHz (`ENABLE_RF24=1`).
+- **USB identity**: uses stock `0x1915:0x520B` (`bcdDevice 0x92xx`).
 
-- 26 920 B, 106 UF2 blocks. Does not report its version over USB.
-- Added: low-power states (light STOP, deep sleep, Soft-Lock), Vial protocol 6 with the stock custom-key order, macOS keys, mode toggle, low-battery warning, boot CRC check, fault guard, host CLI.
-- Removed: the radio firmware-update key (`RADIO_DFU`).
-- Verified: see [verification status](./verification.md).
-- Known issues: locking while in Bluetooth mode with the cable plugged in leaves the radio advertising; unsupported keycodes (for example one-shot keys, macros, Grave Escape) can type a character instead of doing nothing; do not use usevia.app with this version, it writes wrong keycodes.
+## 1.0.3_cfw and earlier
+
+Archived legacy codebase (preserved in git `main` at commit `b66f16e`).
+
+---
+
+<details>
+<summary>LLM Reference — MTKB60BLE Version & NV Migration Map</summary>
+
+| Version | `bcdDevice` | NV Version | Key Changes / Hardware Verification |
+| --- | --- | --- | --- |
+| `2.2.0_cfw` | `0x9220` | v5 | `0xFD 0x12` BLE name, `0xFD 0x13` / loader v3 USB radio update, `1.5 s` Deep Sleep wake LED |
+| `2.1.2_cfw` | `0x9212` | v5 | 4-control layout definition (`0x0008` default), `via-v3.json` generation, one-time v4->v5 layout conversion |
+| `2.1.1_cfw` | `0x9211` | v4 | 1 kHz loop fix, symmetric `5 ms` debounce default, RF24 24-ch HFCLK sweep + `+4 dBm` + idle erase |
+| `2.1.0_cfw` | `0x9210` | v3 | `0xFD 0xB1` app reboot, unified `kbdctl.py` |
+| `2.0.0_cfw` | `0x9200` | v3 | Ground-up C11 STM32 + nRF51 rewrite, stock `0x1915:0x520B`, `"MT60"` `12 x 1280 B` slots (no v2 migration) |
+
+- **Hardware-verified on board type `[VERIFIED]`**: USB typing, Vial/VIA, NV persistence, BLE 3-host + Caps LED, `Space+U` Soft-Lock unlock, stock round trip, 2 h BLE soak, 2.4 GHz Unifying pairing + encrypted typing (~2,500 events), post-POR Deep Sleep standby logs (`< 0.005 V/day`).
+- **Open**: isolated board `Iq`, series current per state, full BLE/2.4G/sleep soak on `2.2.0_cfw` loader build.
+
+</details>
