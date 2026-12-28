@@ -14,7 +14,7 @@ flowchart LR
 
 | Section | Guides |
 | --- | --- |
-| **Shared** | [Platform](./platform.md) · [Vial & VIA protocols](./vial.md) · [Shared tools & codebase](./codebase/README.md) |
+| **Shared** | [Platform](./platform.md) · [Vial & VIA protocols](./vial.md) · [Release bundles](./releases.md) · [Shared tools & codebase](./codebase/README.md) |
 | **MTKB60BLE** | [Overview](./mtkb60ble/README.md) · [Build & flash](./mtkb60ble/flashing.md) · [2.4 GHz guide](./mtkb60ble/guide-2.4g.md) · [Hardware](./mtkb60ble/hardware.md) · [Firmware design](./mtkb60ble/firmware.md) · [Battery](./mtkb60ble/battery.md) · [Web configurator](./mtkb60ble/web-config.md) · [Codebase](./mtkb60ble/codebase/README.md) · [Changelog](./mtkb60ble/changelog.md) |
 | **DK6064** | [Overview](./dk6064/README.md) · [Hardware](./dk6064/hardware.md) · [SWD bring-up](./dk6064/swd-bringup.md) · [Firmware design](./dk6064/firmware.md) · [Build & flash](./dk6064/flashing.md) · [Battery](./dk6064/battery.md) · [Protocols](./dk6064/protocols.md) · [Legacy firmware](./dk6064/legacy-firmware.md) |
 | **Stock firmware** | [legacy/](../legacy/README.md) |
@@ -48,7 +48,7 @@ python3 scripts/kbdctl.py flash firmware/mtkb60ble/stm32/build/mtkb60ble.uf2 --u
 - **Definitions**: MTKB60BLE ([vial.json](../firmware/mtkb60ble/stm32/vial/mtkb60ble.vial.json) · [via-v3.json](../firmware/mtkb60ble/stm32/via/mtkb60ble.via-v3.json)) · DK6064 ([vial.json](../firmware/dk6064/stm32/vial/dk6064.vial.json) · [via-v3.json](../firmware/dk6064/stm32/via/dk6064.via-v3.json))
 
 ### Tag Release Bundles & Hardware Note
-- Pushing a new git tag triggers `.github/workflows/release.yml` (never overwrites an existing release body or existing assets) and builds 4 bundles per board (**Vial + BLE**, **VIA + BLE**, **Vial + BLE + Logitech Unifying**, **VIA + BLE + Logitech Unifying**), each containing both STM32 `.uf2` and nRF51 BLE chip images (`.hex` + `.upd`) plus its JSON definition.
+- Pushing a new git tag triggers `.github/workflows/release.yml` (never overwrites an existing release body or existing assets) and builds 4 bundles per board (**Vial**, **VIA**, **Vial + Unifying**, **VIA + Unifying** — BLE always included). See [Release Bundles Guide](./releases.md) for variant comparison, zip contents, and SHA-256 verification.
 - **GPIO / SWD reader requirement**: STM32 updates work over USB UF2, but **first-time nRF51 radio installation, full backups, and brick recovery require a 3.3 V GPIO / SWD reader/programmer** (`SWDIO`, `SWCLK`, `GND`). Any 3.3 V SWD-capable adapter works — you do **not** need Farpatch or a specific probe (e.g., ST-Link V2, DAPLink / CMSIS-DAP, J-Link, Raspberry Pi / SBC GPIO with OpenOCD, FT232H, RP2040, or Black Magic Probe).
 
 ## Open work
@@ -99,6 +99,7 @@ Tags: `[VERIFIED]`, `[UNVERIFIED]`, `Unknown`, `Inference`.
 | --- | --- |
 | [platform.md](./platform.md) | Shared silicon, UART frames, board delta table, shared code, low-power levers, host OS notes |
 | [vial.md](./vial.md) | Vial v5/v6 keycodes, startup sequence, macOS HID usages, `vial-gui` & `usevia.app` / VIA 13 |
+| [releases.md](./releases.md) | Tag release CI contract, 4-variant zip matrix per board, file roles, SHA-256 check |
 | [codebase/README.md](./codebase/README.md) | Codebase doc index, `check_docs_sync.py` enforcement rules |
 | [mtkb60ble/hardware.md](./mtkb60ble/hardware.md) | Pinout, clocks, Plum memory map, SWD headers, electrical limits |
 | [mtkb60ble/firmware.md](./mtkb60ble/firmware.md) | Module layers, scan/debounce/USB budgets, CRC/fault/NV guards |

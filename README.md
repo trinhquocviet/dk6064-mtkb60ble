@@ -23,7 +23,7 @@ Replace stock firmware on both chips (STM32 main MCU + nRF51 radio) with a clean
 
 Every guide under `docs/` has a concise **Human guide** (top) and a collapsed **`LLM Reference`** (bottom).
 
-- **Shared**: [Docs Index, Build & Config](docs/README.md) · [Platform](docs/platform.md) · [Vial & VIA](docs/vial.md) · [Tools & `kbdctl.py`](docs/codebase/README.md) · [Stock Backups](legacy/README.md) · [LLM Skill](.agents/skills/dk6064-mtkb60ble/SKILL.md)
+- **Shared**: [Docs Index, Build & Config](docs/README.md) · [Releases Guide](docs/releases.md) · [Platform](docs/platform.md) · [Vial & VIA](docs/vial.md) · [Tools & `kbdctl.py`](docs/codebase/README.md) · [Stock Backups](legacy/README.md) · [LLM Skill](.agents/skills/dk6064-mtkb60ble/SKILL.md)
 - **MTKB60BLE**: [Overview](docs/mtkb60ble/README.md) · [Build & Flash](docs/mtkb60ble/flashing.md) · [Hardware](docs/mtkb60ble/hardware.md) · [Firmware](docs/mtkb60ble/firmware.md) · [2.4 GHz](docs/mtkb60ble/guide-2.4g.md) · [Battery](docs/mtkb60ble/battery.md) · [Web Config](docs/mtkb60ble/web-config.md) · [nRF51 SWD](docs/mtkb60ble/nrf51-flash-rollback.md) · [Codebase](docs/mtkb60ble/codebase/README.md) · [Changelog](docs/mtkb60ble/changelog.md)
 - **DK6064**: [Overview](docs/dk6064/README.md) · [Build & Flash](docs/dk6064/flashing.md) · [Hardware](docs/dk6064/hardware.md) · [SWD Bring-Up](docs/dk6064/swd-bringup.md) · [Firmware](docs/dk6064/firmware.md) · [Battery](docs/dk6064/battery.md) · [Protocols](docs/dk6064/protocols.md) · [Codebase](docs/dk6064/codebase/README.md)
 
@@ -48,6 +48,19 @@ Full build flags, CLI usage, and configuration details live in [docs/README.md](
 | --- | --- | --- |
 | **MTKB60BLE** | [mtkb60ble.vial.json](firmware/mtkb60ble/stm32/vial/mtkb60ble.vial.json) | [mtkb60ble.via-v3.json](firmware/mtkb60ble/stm32/via/mtkb60ble.via-v3.json) |
 | **DK6064** | [dk6064.vial.json](firmware/dk6064/stm32/vial/dk6064.vial.json) | [dk6064.via-v3.json](firmware/dk6064/stm32/via/dk6064.via-v3.json) |
+
+### Release Variants
+
+Each release tag includes 4 `.zip` bundles per board (`mtkb60ble` / `dk6064`), each containing STM32 `.uf2`, nRF51 `.hex` + `.upd`, and the matching JSON definition (plus `SHA256SUMS.txt`):
+
+| Bundle (`<board>-<tag>-*.zip`) | Configurator | Wireless Modes | Dynamic Features |
+| --- | --- | --- | --- |
+| `*-vial.zip` | **Vial v6** | USB + BLE | Full (Tap Dance, Combos, Overrides, Alt Repeat, QMK Settings) |
+| `*-via.zip` | **VIA 13** (sideload JSON) | USB + BLE | Lightweight (macros & keymap; `ESC + Enter` `2 s` USB unlock) |
+| `*-vial-unifying.zip` | **Vial v6** | USB + BLE + **2.4 GHz Unifying** | Full (same as `*-vial.zip` + encrypted 2.4 GHz radio stack) |
+| `*-via-unifying.zip` | **VIA 13** (sideload JSON) | USB + BLE + **2.4 GHz Unifying** | Lightweight (same as `*-via.zip` + encrypted 2.4 GHz radio stack) |
+
+Details & zip contents: [docs/releases.md](docs/releases.md).
 
 ## Battery Estimation Report (~1000 mAh Reference)
 
