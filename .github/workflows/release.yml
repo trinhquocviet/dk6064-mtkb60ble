@@ -153,10 +153,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
             echo "Release $TAG already exists; preserving existing title/body and uploading missing assets only."
-            EXISTING="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            EXISTING="$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name')"
             TO_UPLOAD=()
             for f in release-assets/*; do
               base="$(basename "$f")"
@@ -165,10 +166,10 @@ jobs:
               fi
             done
             if [ "${#TO_UPLOAD[@]}" -gt 0 ]; then
-              gh release upload "$TAG" "${TO_UPLOAD[@]}"
+              gh release upload "$TAG" -R "$REPO" "${TO_UPLOAD[@]}"
             else
               echo "All assets already present on release $TAG."
             fi
           else
-            gh release create "$TAG" release-assets/* --title "$TAG" --generate-notes
+            gh release create "$TAG" -R "$REPO" release-assets/* --title "$TAG" --generate-notes
           fi
