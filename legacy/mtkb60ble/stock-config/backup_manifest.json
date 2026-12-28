@@ -1,0 +1,30 @@
+{
+  "usb_vid": "0x1915",
+  "usb_pid": "0x520B",
+  "via_protocol": "0x0009",
+  "vial_protocol": 6,
+  "vial_uid": "6cd9a65ae8a37a8b",
+  "vial_xz_bytes": 920,
+  "vial_xz_sha256": "efed6021bdac63edc42f400c208b00268e937a905bb14f1044cd24cfa510dc2d",
+  "json_name": "BLE60",
+  "json_vid": "0x5525",
+  "json_pid": "0x6054",
+  "lighting": "qmk_rgblight",
+  "matrix": {
+    "rows": 5,
+    "cols": 15
+  },
+  "layers": 5,
+  "layout_options": "0x00000008",
+  "macros": {
+    "count": 15,
+    "buffer_bytes": 741
+  },
+  "rgblight": {
+    "brightness": 220,
+    "effect": 1,
+    "speed": 2,
+    "hue": 0,
+    "sat": 255
+  }
+}

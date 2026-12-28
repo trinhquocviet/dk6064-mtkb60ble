@@ -1,79 +1,91 @@
-# DK6064 & MTKB60BLE Firmware Workspace
+# DK6064 & MTKB60BLE Custom Firmware
 
-Custom ultra-low-power firmware, hardware documentation, and host tools for the **DK6064** and **MTKB60BLE** wireless mechanical keyboards (`STM32F401RBT6` + `nRF51822`).
+Open-source bare-metal firmware, host CLI, and documentation for tri-mode wireless mechanical keyboards built on **STM32F401RBT6** + **nRF51822**.
 
-- **Docs**: [docs/README.md](docs/README.md) — [shared platform](docs/platform.md), [DK6064](docs/dk6064/README.md), [MTKB60BLE](docs/mtkb60ble/README.md).
-- **Agent knowledge base**: [llm-docs/index.md](llm-docs/index.md).
+## Project Goal
 
-## Current versions
+Replace stock firmware on both chips (STM32 main MCU + nRF51 radio) with a clean-room C11 codebase delivering:
+- Low-latency `1000 Hz` USB scanning (`5×15`) and multi-month wireless battery life.
+- Out-of-the-box WebHID remapping (**Vial** or **VIA 13**, chosen at build time).
+- Tri-mode wireless (USB, 3-host BLE with custom name, Logitech-Unifying-compatible 2.4 GHz) and safe USB radio updates while preserving factory bootloaders and SoftDevice.
 
-| Board | Current version | Size | Status | Changes |
-| --- | --- | --- | --- | --- |
-| DK6064 | **1.0.3_cfw** | — | Built & host-tested (0.4.0_cfw running on hardware) | [changelog](docs/dk6064/changelog.md) |
-| MTKB60BLE | **1.0.3_cfw** | — | Built & host-tested (0.9.0_cfw running on hardware) | [changelog](docs/mtkb60ble/changelog.md) |
+## Supported Keyboards (Tested)
 
-Each board is versioned on its own: a new version of one does not change the other. `cfw` marks custom firmware, not a vendor release. Pushing a version tag (e.g. `v1.0.3`, `1.0.3_cfw`, `dk6064-1.0.3_cfw`, or `mtkb60ble-1.0.3_cfw`) automatically builds `.uf2` images with the tag version and publishes them alongside the VIA V3 and Vial JSON files to **GitHub Releases**.
+| Board | Hardware | Tested Status |
+| --- | --- | --- |
+| **MTKB60BLE** | MCU: `STM32F401RBT6` (256 KB Flash / 64 KB RAM)<br/>Radio: `nRF51822-QFAA` (`"TNT-BT M V2"`, `S130 v2.0.1`)<br/>Bootloader: Plum UF2 `0.0.1` (`0xABCDF401`)<br/>USB: `0x1915:0x520B` | **Verified**: USB 1 kHz, Vial/VIA, 3-host BLE + custom name, 2.4 GHz Unifying, USB radio loader, standby battery logs |
+| **DK6064** | MCU: `STM32F401RBT6` (256 KB Flash / 64 KB RAM)<br/>Radio: `nRF51822-QFAA` (Raytac `MDBT40-P`, `S130 v2.0.1`)<br/>Bootloader: TinyUF2 `0.8.0` (`0x57755A57`)<br/>USB: `0x45D4:0x0111` | **Active testing**: USB 1 kHz, Vial/VIA, BLE + custom name, 2.4 GHz Unifying, USB radio loader, daily battery logs; deep-sleep soak in progress |
 
-> [!TIP]
-> **Recommended configurator:** Use [**kb-config.viettr.work**](https://kb-config.viettr.work) in Chrome/Edge to remap keys, switch physical layout options, and manage device settings over WebHID. Standard Vial (`vial.rocks` / Vial desktop) and `usevia.app` (VIA V3) are also supported.
+> [!IMPORTANT]
+> Never cross-flash radio images between boards — nRF51 UART TX/RX pins are swapped (`P0.09` / `P0.11`).
 
-> [!WARNING]
-> **Going back to the stock firmware is not guaranteed.** The round trip (custom → stock → custom) has **never been tested** on either keyboard.
->
-> - Your keymap and settings are lost. Both firmwares use the same flash sector for settings.
-> - **DK6064:** the bootloader cannot read the installed firmware back, so you cannot back up what shipped on your unit. A vendor `.uf2` may not be identical to it.
-> - **MTKB60BLE:** dump and repack the stock firmware **before** the first flash ([how](docs/mtkb60ble/flashing.md#back-up-the-stock-firmware-first)). The raw dump cannot be copied back as it is. The stock keymap has to be entered again by hand.
-> - Keep your own copies of the stock images somewhere safe. This repository does not include or distribute vendor firmware.
->
-> Flashing is at your own risk and may void your warranty.
+## Documentation
 
-## Quick start (DK6064)
+Every guide under `docs/` has a concise **Human guide** (top) and a collapsed **`LLM Reference`** (bottom).
 
-```bash
-make -C firmware/dk6064 clean all test      # build dk6064.uf2 + run host tests
-# hold ESC while plugging in USB -> drive BLADEFLY appears
-cp firmware/dk6064/build/dk6064.uf2 /Volumes/BLADEFLY/   # macOS (Linux: dk6064_cli.py flash)
-python3 scripts/dk6064/dk6064_cli.py info          # macOS needs: pip3 install hidapi
-```
+- **Shared**: [Docs Index, Build & Config](docs/README.md) · [Platform](docs/platform.md) · [Vial & VIA](docs/vial.md) · [Tools & `kbdctl.py`](docs/codebase/README.md) · [Stock Backups](legacy/README.md) · [LLM Skill](.agents/skills/dk6064-mtkb60ble/SKILL.md)
+- **MTKB60BLE**: [Overview](docs/mtkb60ble/README.md) · [Build & Flash](docs/mtkb60ble/flashing.md) · [Hardware](docs/mtkb60ble/hardware.md) · [Firmware](docs/mtkb60ble/firmware.md) · [2.4 GHz](docs/mtkb60ble/guide-2.4g.md) · [Battery](docs/mtkb60ble/battery.md) · [Web Config](docs/mtkb60ble/web-config.md) · [nRF51 SWD](docs/mtkb60ble/nrf51-flash-rollback.md) · [Codebase](docs/mtkb60ble/codebase/README.md) · [Changelog](docs/mtkb60ble/changelog.md)
+- **DK6064**: [Overview](docs/dk6064/README.md) · [Build & Flash](docs/dk6064/flashing.md) · [Hardware](docs/dk6064/hardware.md) · [SWD Bring-Up](docs/dk6064/swd-bringup.md) · [Firmware](docs/dk6064/firmware.md) · [Battery](docs/dk6064/battery.md) · [Protocols](docs/dk6064/protocols.md) · [Codebase](docs/dk6064/codebase/README.md)
 
-Estimated battery life on 1000 mAh: ~4 months typical use vs ~8 days with stock firmware ([details](docs/dk6064/battery.md)).
+> [!NOTE]
+> **Hardware prerequisite (GPIO / SWD reader)**: STM32 updates work over USB UF2, but **first-time nRF51 radio installation, full backups, and brick recovery require a 3.3 V GPIO / SWD reader/programmer** (`SWDIO`, `SWCLK`, `GND`). Any 3.3 V SWD-capable adapter works — you do **not** need Farpatch or a specific debug probe (e.g., ST-Link V2, DAPLink / CMSIS-DAP, J-Link, Raspberry Pi / SBC GPIO with OpenOCD, FT232H, RP2040, or Black Magic Probe).
 
-## Quick start (MTKB60BLE)
+## Features & Optimizations
 
-```bash
-make -C firmware/mtkb60ble clean all test    # build mtkb60ble.uf2 + run host tests
-```
+- **Tri-mode connectivity**: `1000 Hz` USB (6KRO / NKRO), 3-host BLE with custom device name, and encrypted Unifying-compatible 2.4 GHz.
+- **Vial / VIA 13 support**: build-time selectable Vial v6 (default) or lightweight VIA 13; full remapping, macros, and layout options.
+- **USB radio updates & safety**: 4 KB nRF51 loader for USB radio updates (`kbdctl.py`), STM32 boot CRC-32 check, 3-fault recovery guard, and RAM-only unlock.
+- **Low-power & scan optimization**: 6-state / 5-tier STOP + nRF51 `System OFF` power manager, `1 kHz` scan with symmetric debounce, BLE wake FIFO, `-Os -flto` flash budget, and wear-levelled NV storage.
 
-Back up the stock firmware before the first flash: [build, flash & rollback](docs/mtkb60ble/flashing.md).
+Full build flags, CLI usage, and configuration details live in [docs/README.md](docs/README.md#configuration--build-options).
 
-## Layout
+### Web Configurator & JSON Downloads
 
-| Path | DK6064 | MTKB60BLE | Shared |
+- **Custom Web Configurator**: [kb-config.viettr.work](https://kb-config.viettr.work) (WebHID: keymap, BLE name, power settings, diagnostics)
+- **Standard Configurators**: [vial.rocks](https://vial.rocks) / `vial-gui` (Vial builds) · [usevia.app](https://usevia.app) (VIA builds — sideload `.via-v3.json` in the Design tab)
+
+| Board | Vial JSON | VIA V3 JSON |
+| --- | --- | --- |
+| **MTKB60BLE** | [mtkb60ble.vial.json](firmware/mtkb60ble/stm32/vial/mtkb60ble.vial.json) | [mtkb60ble.via-v3.json](firmware/mtkb60ble/stm32/via/mtkb60ble.via-v3.json) |
+| **DK6064** | [dk6064.vial.json](firmware/dk6064/stm32/vial/dk6064.vial.json) | [dk6064.via-v3.json](firmware/dk6064/stm32/via/dk6064.via-v3.json) |
+
+## Battery Estimation Report (~1000 mAh Reference)
+
+Combined wireless estimates normalized to a **`1000 mAh` Li-Po cell** (`~850 mAh` usable, voltage slope `~0.86 V / 100% SoC`, sensitivity `0.60–1.00 V`):
+
+| Usage Profile | Basis | Est. Avg Draw (`Inference`) | Est. Runtime (~1000 mAh) |
 | --- | --- | --- | --- |
-| `firmware/` | `dk6064/` | `mtkb60ble/` | `third_party/` (CMSIS, TinyUSB) |
-| `scripts/` | `dk6064/dk6064_cli.py` | `mtkb60ble/mtkb60ble_cli.py`, `mtkb60ble_backup.py` | `bin2uf2.py`, `gen_vial_def.py` |
-| `docs/` | `dk6064/` | `mtkb60ble/` | `README.md`, `platform.md` |
-| `llm-docs/` | `dk6064/` | `mtkb60ble/` | `index.md`, `platform.md`, `vial.md` |
+| **Standby (idle)** | Observed standby logs (`-0.0009` to `-0.0015 V/day`) | `~0.9–2.5 mAh/day` (`~37–106 µA`) | **~11–18+ months** |
+| **Light–Standard daily (`15–60 min/day` / `4 h/day` intermittent)** | `300 s` Deep Sleep model | `~2.6–6.5 mAh/day` (`~106–270 µA`) | **~4–11 months** |
+| **Heavy daily (`> 6–8 h/day`)** | Observed heavy-use log (`-0.0093 V/day`) & `8–10 h/day` model | `~7–22 mAh/day` (`~0.29–0.90 mA`) | **~1.3–4 months** (`~39–129 days`) |
 
-## Safety rules
+Detailed logs and models: [MTKB60BLE](docs/mtkb60ble/battery.md) · [DK6064](docs/dk6064/battery.md).
 
-- `resources/` is read-only.
-- Never overwrite the TinyUF2 bootloader (`0x08000000–0x0800BFFF`); `scripts/bin2uf2.py` enforces this.
-- Never erase the `nRF51822` (stock radio firmware cannot be recovered).
-- `temp/` and `tasks/` are git-ignored. Backups and private data stay there.
+> [!NOTE]
+> - **Self-discharge excluded**: estimates reflect electrical draw only and do not include Li-Po self-discharge (`~2–5%/month`), which caps real standby life.
+> - **Battery quality variance**: usable capacity, internal resistance, PCM leakage, and aging introduce significant variance between cells.
+> - **Voltage-only basis**: observed figures come from open-circuit voltage readings (no series µA measurement yet). Unplug the battery for `>= 5 s` after SWD to clear debug latches (`~4–5 mA` leak).
+
+## Repository Structure
+
+```text
+.
+├── .agents/skills/dk6064-mtkb60ble/   Tracked repo LLM skill
+├── docs/                              Human + collapsed LLM Reference docs (shared, mtkb60ble/, dk6064/)
+├── firmware/
+│   ├── third_party/                   Vendored CMSIS, TinyUSB, nRF51 S130 & nrfx headers
+│   ├── common/                        Shared stm32/, nrf51/ (+ 4 KB loader), rf24/
+│   └── {mtkb60ble,dk6064}/            Per-board stm32/ and nrf51/ builds
+├── legacy/                            Stock backup docs & configs (binary images ignored)
+└── scripts/                           Host CLI (kbdctl.py + kbd/) & build/verify tools
+```
+
+## License
+
+Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE). Vendored third-party components and interoperability credits keep their own terms in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Disclaimer
 
-- This is an **unofficial, community project**. It is not affiliated with, sponsored by or endorsed by the keyboard, radio module or chip vendors. Product names, trademarks and USB identifiers belong to their owners and are used only to identify the hardware.
-- Everything here is provided **"as is", without warranty of any kind** (see [LICENSE](LICENSE)).
-- Flashing custom firmware can **brick the keyboard**, erase its settings and void its warranty. You do it **at your own risk**; the maintainer is not liable for any damage or data loss.
-- Hardware facts were gathered from specific units. Your revision may differ: check the pinout, bootloader and **battery connector polarity** before flashing or connecting anything. Handle lithium batteries with care.
-- Battery life figures are estimates, not measurements. Soft-Lock prevents accidental key presses; it is **not** a security feature.
-
-## Maintainer
-
-Viet Trinh — <viettrinh271291@gmail.com>
-
-## License and notices
-
-[MIT](LICENSE) © 2026 Viet Trinh. Vendored TinyUSB and CMSIS keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Provided **"as is"** without warranty; building or flashing firmware is **at your own risk**. Back up stock STM32 and nRF51 (`256 KB` + `UICR`/`FICR`) images offline first.
+- **Hardware limits**: `3.6 V` max; never connect probe `3V3` with USB-C or battery attached; never UART-DFU (`0x0E`), mass-erase (`ERASEALL`), overwrite bootloaders/SoftDevice, or cross-flash radio images.
+- Independent community project, unaffiliated with any keyboard, chip, configurator, or receiver vendor. All trademarks belong to their respective owners.
